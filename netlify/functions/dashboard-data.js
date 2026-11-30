@@ -1,11 +1,9 @@
 const { createClient } = require('@supabase/supabase-js');
+const { checkPassword } = require('../lib/auth');
 
 exports.handler = async (event) => {
-  const password = event.headers['x-dashboard-password'];
-
-  if (!password || password !== process.env.DASHBOARD_PASSWORD) {
-    return { statusCode: 401, body: 'Unauthorized' };
-  }
+  const denied = await checkPassword(event);
+  if (denied) return denied;
 
   const supabase = createClient(
     process.env.SUPABASE_URL,
@@ -20,7 +18,7 @@ exports.handler = async (event) => {
 
   if (error) {
     console.error('Supabase query failed:', JSON.stringify(error));
-    return { statusCode: 500, body: 'Failed to load data: ' + error.message };
+    return { statusCode: 500, body: 'Failed to load data' };
   }
 
   const brokerEvents = data.filter((e) => e.event_type === 'broker');
@@ -50,7 +48,7 @@ exports.handler = async (event) => {
 
   return {
     statusCode: 200,
-    headers: { 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' },
     body: JSON.stringify({
       totalBrokerClicks: brokerEvents.length,
       clicksPerBroker,
