@@ -52,15 +52,15 @@
     return node;
   }
 
-  function bars(container, rows) {
+  function bars(container, rows, format = String) {
     const max = Math.max(1, ...rows.map((r) => r[1]));
     container.replaceChildren(...rows.map(([label, count]) => {
       const row = el('div', undefined, 'bar-row');
       const track = el('div', undefined, 'bar-track');
       const fill = el('div', undefined, 'bar-fill');
-      fill.style.width = (count / max) * 100 + '%';
+      fill.style.width = Math.max(0, count / max) * 100 + '%';
       track.append(fill);
-      row.append(el('span', label), track, el('span', String(count), 'bar-count'));
+      row.append(el('span', label), track, el('span', format(count), 'bar-count'));
       return row;
     }));
   }
@@ -125,9 +125,75 @@
     }));
   }
 
+  const HISTORY_STATUS = { geen: 'Geen CPA', lots_opened: 'Lots opened', pending: 'Pending', triggered: 'Triggered', teruggedraaid: 'Teruggedraaid' };
+  const MONTHS = ['jan', 'feb', 'mrt', 'apr', 'mei', 'jun', 'jul', 'aug', 'sep', 'okt', 'nov', 'dec'];
+  let history = null;
+
+  function monthLabel(key) {
+    if (key === 'onbekend') return 'Datum onbekend';
+    const [y, m] = key.split('-');
+    return MONTHS[Number(m) - 1] + " '" + y.slice(2);
+  }
+
+  function renderHistory() {
+    const known = history !== null;
+    const rows = history || [];
+    const amount = (r) => Number(r.cpa_amount) || 0;
+    const earned = rows.filter((r) => r.cpa_status === 'triggered' || r.cpa_status === 'teruggedraaid');
+    const triggered = rows.filter((r) => r.cpa_status === 'triggered');
+    const sum = (list) => list.reduce((t, r) => t + amount(r), 0);
+    const paid = triggered.filter((r) => r.paid === 'betaald');
+    const unpaid = triggered.filter((r) => r.paid === 'niet betaald');
+    const expected = rows.filter((r) => r.cpa_status === 'lots_opened');
+    const accounts = new Set(rows.map((r) => r.account_id || 'naam:' + r.name.toLowerCase() + '|' + (r.broker || '')));
+    const money = (v) => (known ? euro.format(v) : '–');
+
+    $('history-cards').replaceChildren(
+      card('Totaal opgeleverd', money(sum(earned)), triggered.length + ' CPA-triggers, netto na terugboekingen', 'manual'),
+      card('Betaald ontvangen', money(sum(paid)), paid.length + ' triggers gemarkeerd als betaald', 'manual'),
+      card('Nog niet betaald', money(sum(unpaid)), unpaid.length + ' triggers; rest heeft geen betaalstatus', 'manual'),
+      card('Aanmeldingen', known ? String(accounts.size) : '–', 'Unieke broker-accounts', 'manual'),
+      card('In de pijplijn', money(sum(expected)), expected.length + ' met lots opened, nog geen CPA', 'manual'),
+    );
+
+    if (!known) {
+      ['history-months', 'history-brokers', 'history-rows'].forEach((id) => $(id).replaceChildren());
+      return;
+    }
+
+    const perMonth = {};
+    earned.forEach((r) => {
+      const key = (r.event_date || r.registered_on || '').slice(0, 7) || 'onbekend';
+      perMonth[key] = (perMonth[key] || 0) + amount(r);
+    });
+    const monthKeys = Object.keys(perMonth).sort((a, b) => (a === 'onbekend') - (b === 'onbekend') || a.localeCompare(b));
+    bars($('history-months'), monthKeys.map((k) => [monthLabel(k), perMonth[k]]), (v) => euro.format(v));
+
+    const perBroker = {};
+    rows.forEach((r) => {
+      const key = r.broker || 'Onbekend';
+      perBroker[key] = perBroker[key] || new Set();
+      perBroker[key].add(r.account_id || r.name);
+    });
+    bars($('history-brokers'), Object.entries(perBroker).map(([b, s]) => [b, s.size]).sort((a, b) => b[1] - a[1]));
+
+    const query = $('history-search').value.trim().toLowerCase();
+    const visible = rows.filter((r) => !query ||
+      [r.name, r.email, r.broker, r.account_id].some((v) => (v || '').toLowerCase().includes(query)));
+    $('history-rows').replaceChildren(...visible.map((r) => {
+      const tr = el('tr');
+      const date = r.event_date || r.registered_on;
+      [date ? new Date(date).toLocaleDateString('nl-NL') : '—', r.name, r.email || '—', r.broker || '—', r.account_id || '—',
+        HISTORY_STATUS[r.cpa_status] || r.cpa_status, amount(r) ? euro.format(amount(r)) : '—', r.paid]
+        .forEach((v) => tr.append(el('td', v)));
+      return tr;
+    }));
+    $('no-history').hidden = rows.length > 0;
+  }
+
   async function load() {
-    const [clicks, clients] = await Promise.allSettled([api('dashboard-data'), api('customers')]);
-    if ([clicks, clients].some((r) => r.status === 'rejected' && r.reason.status === 401)) {
+    const [clicks, clients, hist] = await Promise.allSettled([api('dashboard-data'), api('customers'), api('cpa-history')]);
+    if ([clicks, clients, hist].some((r) => r.status === 'rejected' && r.reason.status === 401)) {
       logout('Onjuist wachtwoord.');
       return;
     }
@@ -141,7 +207,10 @@
     customers = clients.status === 'fulfilled' ? clients.value.customers : null;
     renderCustomers();
     renderClicks(clicks.status === 'fulfilled' ? clicks.value : null);
+    history = hist.status === 'fulfilled' ? hist.value.rows : null;
+    renderHistory();
     const problems = [];
+    if (hist.status === 'rejected') problems.push('Historie: ' + hist.reason.message);
     if (clients.status === 'rejected') problems.push('Klanten: ' + clients.reason.message);
     if (clicks.status === 'rejected') problems.push('Kliks: ' + clicks.reason.message);
     $('app-error').textContent = problems.join(' ');
@@ -152,7 +221,9 @@
     sessionStorage.removeItem(PW_KEY);
     password = null;
     customers = null;
-    ['customer-rows', 'event-rows', 'cpa-cards', 'click-cards', 'step-bars', 'broker-bars']
+    history = null;
+    ['customer-rows', 'event-rows', 'cpa-cards', 'click-cards', 'step-bars', 'broker-bars',
+      'history-cards', 'history-months', 'history-brokers', 'history-rows']
       .forEach((id) => $(id).replaceChildren());
     resetForm();
     $('app').hidden = true;
@@ -238,6 +309,7 @@
     load();
   });
   $('refresh').addEventListener('click', load);
+  $('history-search').addEventListener('input', renderHistory);
   $('logout').addEventListener('click', () => logout());
 
   if (password) load();

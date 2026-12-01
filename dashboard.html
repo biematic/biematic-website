@@ -58,6 +58,7 @@
   .bar-track { height:10px; background:var(--panel-2); border-radius:6px; overflow:hidden; }
   .bar-fill { height:100%; background:var(--blue); border-radius:6px; }
   .bar-count { text-align:right; font-weight:600; }
+  #history-months .bar-row, #history-brokers .bar-row { grid-template-columns:minmax(90px,140px) 1fr minmax(70px,auto); }
 
   .scroll { overflow-x:auto; }
   table { width:100%; border-collapse:collapse; font-size:.85rem; }
@@ -97,6 +98,7 @@
     <button data-page="overview" class="active">Overzicht</button>
     <button data-page="customers">Klanten &amp; CPA</button>
     <button data-page="clicks">Kliks</button>
+    <button data-page="history">Historie</button>
     <div class="spacer"></div>
     <button id="logout">Uitloggen</button>
   </nav>
@@ -168,6 +170,30 @@
         </div>
       </div>
       <p><a href="https://affiliates.metacopier.io" target="_blank" rel="noopener noreferrer" style="color:var(--blue)">MetaCopier leads en trial-status bekijken →</a></p>
+    </section>
+
+    <section data-section="history" hidden>
+      <p class="meta">Uit de affiliate-sheet, jan 2025 – nu. Ontdubbeld per broker-account. Bedragen zijn CPA zoals in de sheet genoteerd.</p>
+      <div class="grid" id="history-cards"></div>
+      <div class="panel">
+        <h2>CPA opgeleverd per maand <span class="chip manual">IMPORT</span></h2>
+        <div id="history-months"></div>
+      </div>
+      <div class="panel">
+        <h2>Accounts per broker <span class="chip manual">IMPORT</span></h2>
+        <div id="history-brokers"></div>
+      </div>
+      <div class="panel">
+        <h2>Alle aanmeldingen</h2>
+        <input type="search" id="history-search" placeholder="Zoek op naam, e-mail, broker of account" aria-label="Zoek in historie" style="width:100%;margin-bottom:.75rem">
+        <div class="scroll">
+          <table>
+            <thead><tr><th>Datum</th><th>Naam</th><th>E-mail</th><th>Broker</th><th>Account</th><th>Status</th><th>CPA</th><th>Betaald</th></tr></thead>
+            <tbody id="history-rows"></tbody>
+          </table>
+        </div>
+        <div class="empty" id="no-history" hidden>Nog geen historie geïmporteerd.</div>
+      </div>
     </section>
   </main>
 </div>
