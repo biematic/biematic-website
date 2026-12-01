@@ -156,16 +156,24 @@
       card('In de pijplijn', money(sum(expected)), expected.length + ' met lots opened, nog geen CPA', 'manual'),
     );
 
-    if (!known) {
-      ['history-months', 'history-brokers', 'history-rows'].forEach((id) => $(id).replaceChildren());
-      return;
-    }
-
     const perMonth = {};
     earned.forEach((r) => {
       const key = (r.event_date || r.registered_on || '').slice(0, 7) || 'onbekend';
       perMonth[key] = (perMonth[key] || 0) + amount(r);
     });
+    const best = Object.entries(perMonth).filter(([k]) => k !== 'onbekend').sort((a, b) => b[1] - a[1])[0];
+
+    $('history-overview-cards').replaceChildren(
+      card('Totaal opgeleverd', money(sum(earned)), triggered.length + ' CPA-triggers, netto', 'manual'),
+      card('Betaald ontvangen', money(sum(paid)), money(sum(unpaid)) + ' nog niet betaald', 'manual'),
+      card('Aanmeldingen', known ? String(accounts.size) : '–', 'Unieke broker-accounts', 'manual'),
+      card('Beste maand', best ? euro.format(best[1]) : '–', best ? monthLabel(best[0]) : 'Geen data', 'manual'),
+    );
+
+    if (!known) {
+      ['history-months', 'history-brokers', 'history-rows'].forEach((id) => $(id).replaceChildren());
+      return;
+    }
     const monthKeys = Object.keys(perMonth).sort((a, b) => (a === 'onbekend') - (b === 'onbekend') || a.localeCompare(b));
     bars($('history-months'), monthKeys.map((k) => [monthLabel(k), perMonth[k]]), (v) => euro.format(v));
 
@@ -223,7 +231,7 @@
     customers = null;
     history = null;
     ['customer-rows', 'event-rows', 'cpa-cards', 'click-cards', 'step-bars', 'broker-bars',
-      'history-cards', 'history-months', 'history-brokers', 'history-rows']
+      'history-cards', 'history-overview-cards', 'history-months', 'history-brokers', 'history-rows']
       .forEach((id) => $(id).replaceChildren());
     resetForm();
     $('app').hidden = true;
