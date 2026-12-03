@@ -830,9 +830,33 @@
       cursor: pointer; padding: 0.3rem; transition: color 0.2s;
     }
     .chat-restart:hover { color: var(--blue); }
+
+    /* Tijdelijke aanmeldstop: haal class "aanmelden-gepauzeerd" van <body> om alles weer te tonen */
+    .pauze-melding { display: none; }
+    .aanmelden-gepauzeerd .pauze-melding {
+      display: block; max-width: 640px; margin: 0 auto 1.5rem; padding: 1rem 1.25rem;
+      border: 1px solid #f59e0b; border-radius: 12px; background: rgba(245,158,11,0.12);
+      color: var(--text); font-size: 0.88rem; line-height: 1.7; text-align: left;
+      position: relative; z-index: 5;
+    }
+    .pauze-melding strong { display: block; color: #f59e0b; font-size: 1rem; }
+    .pauze-melding a { color: var(--blue); }
+    .aanmelden-gepauzeerd a[data-track],
+    .aanmelden-gepauzeerd a[href="#onboarding"],
+    .aanmelden-gepauzeerd a[href="#how"],
+    .aanmelden-gepauzeerd a[href="#faq"],
+    .aanmelden-gepauzeerd #nodig,
+    .aanmelden-gepauzeerd #how,
+    .aanmelden-gepauzeerd #onboarding,
+    .aanmelden-gepauzeerd #already,
+    .aanmelden-gepauzeerd #faq,
+    .aanmelden-gepauzeerd #cta,
+    .aanmelden-gepauzeerd #chat-toggle,
+    .aanmelden-gepauzeerd #chat-panel,
+    .aanmelden-gepauzeerd #stickyCta { display: none !important; }
   </style>
 </head>
-<body>
+<body class="aanmelden-gepauzeerd">
 
   <!-- NAV -->
   <nav>
@@ -960,6 +984,12 @@
       <div class="live-badge">
         <span class="live-dot"></span>
         Live geverifieerd via Myfxbook
+      </div>
+
+      <div class="pauze-melding" role="status">
+        <strong>Aanmelden is tijdelijk niet mogelijk</strong>
+        Er komt een verandering in onze werkwijze. Maak nu geen account aan en stort geen geld. Nieuwe stappen volgen.<br />
+        Ben je al klant? Kijk in je mail of neem contact op via <a href="mailto:biematic@outlook.com">biematic@outlook.com</a>. Trading brengt risico's met zich mee: je kunt (een deel van) je inleg verliezen.
       </div>
 
       <h1 class="hero-headline">
